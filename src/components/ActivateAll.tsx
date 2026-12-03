@@ -4,8 +4,9 @@ import { useState } from "react";
 import { useT } from "@/i18n/hooks";
 import type { ApplyAllReport, ApplyItem, TweakInfo } from "@/lib/types";
 import { useApp } from "@/store/app";
+import { DetailsPanel } from "./DetailsPanel";
 import { Loader, ProgressRing } from "./Loader";
-import { Button, Card, IconButton, SectionTitle, cn } from "./ui";
+import { Button, Card, IconButton, cn } from "./ui";
 
 /** Zelfde lijst en volgorde als tweaks::ACTIVATE_ALL in de backend. */
 export const ACTIVATE_ALL_TWEAKS = [
@@ -305,9 +306,8 @@ export function ActivateCovers() {
     : [];
 
   return (
-    <section>
-      <SectionTitle sub={t("tweaks.covers.sub")}>{t("tweaks.covers.title")}</SectionTitle>
-      <Card className="!px-2 !py-2">
+    <DetailsPanel title={t("tweaks.covers.title")}>
+      <p className="py-3 text-xs text-ink-3">{t("tweaks.covers.sub")}</p>
         {!applyStatus ? (
           <Loader label={t("tweaks.loading")} />
         ) : (
@@ -329,7 +329,6 @@ export function ActivateCovers() {
             })}
           </ul>
         )}
-      </Card>
-    </section>
+    </DetailsPanel>
   );
 }

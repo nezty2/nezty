@@ -506,6 +506,7 @@ export const en: Dict = {
     start: "Get started",
   },
   dashboard: {
+    performance: "System performance",
     chargerBanner: "Plug in your charger for the best performance.",
     chargerBannerSub: "On battery your processor and graphics card hold back a lot.",
     battery: "Battery",

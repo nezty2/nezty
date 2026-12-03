@@ -19,18 +19,22 @@ export function CleanupModal({ open, onClose }: { open: boolean; onClose: () => 
 
   useEffect(() => {
     if (!open) return;
+    let current = true;
+    setSelected(new Set());
     setResult(null);
     setPreview(null);
     setLoading(true);
     api
       .previewCleanup()
       .then((p) => {
+        if (!current) return;
         setPreview(p);
         // Standaard alleen gewone tijdelijke bestanden; shader-caches kies je zelf.
         setSelected(new Set(p.items.filter((i) => !i.shaderCache && !i.needsAdmin).map((i) => i.id)));
       })
-      .catch(handleError)
-      .finally(() => setLoading(false));
+      .catch((error) => { if (current) handleError(error); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
   }, [open, handleError]);
 
   const selectedBytes = useMemo(() => preview?.items.filter((i) => selected.has(i.id)).reduce((a, b) => a + b.sizeBytes, 0) ?? 0, [preview, selected]);
@@ -64,7 +68,7 @@ export function CleanupModal({ open, onClose }: { open: boolean; onClose: () => 
             <Button variant="ghost" onClick={onClose}>
               {t("common.cancel")}
             </Button>
-            <Button variant="primary" icon={Trash2} onClick={() => void run()} loading={running} disabled={selected.size === 0 || loading}>
+            <Button variant="primary" icon={Trash2} onClick={() => void run()} loading={running} disabled={!preview || selected.size === 0 || loading}>
               {t("cleanup.run", { size: formatBytes(lang, selectedBytes) })}
             </Button>
           </>

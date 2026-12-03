@@ -149,7 +149,7 @@ export function PerGame() {
           </div>
 
           <div className="mt-5">
-            <NowTab game={game} />
+            <NowTab key={game.id} game={game} />
           </div>
         </Card>
         </div>

@@ -504,6 +504,7 @@ export const nl = {
     start: "Aan de slag",
   },
   dashboard: {
+    performance: "Systeemprestaties",
     chargerBanner: "Sluit je lader aan voor de beste prestaties.",
     chargerBannerSub: "Op de accu remmen processor en videokaart flink af.",
     battery: "Batterij",
