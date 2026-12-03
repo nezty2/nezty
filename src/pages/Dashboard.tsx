@@ -1,6 +1,7 @@
 import { Activity, AlertTriangle, Cpu, Gamepad2, History, Laptop, MemoryStick, Monitor, Play, ShieldCheck, SlidersHorizontal, Sparkles, Thermometer, Undo2, Wifi, type LucideIcon } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { ActivateHero } from "@/components/ActivateAll";
+import { DetailsPanel } from "@/components/DetailsPanel";
 import { GameCover } from "@/components/GameCover";
 import { LaptopStatus } from "@/components/LaptopStatus";
 import { Sparkline } from "@/components/Sparkline";
@@ -251,7 +252,7 @@ export function DashboardPage() {
         subtitle={
           <span className="inline-flex items-center gap-2">
             <span className="live-dot h-2 w-2 rounded-full bg-ok" />
-            {t("dashboard.live")} · {appInfo?.cpuName} · {appInfo?.gpuName}
+            {t("dashboard.live")}
             {device && (
               <span className="ml-1 inline-flex items-center gap-1.5 rounded-md border border-line bg-panel-2 px-2 py-0.5 text-[12px] font-medium text-ink">
                 {isLaptop ? <Laptop className="h-3.5 w-3.5 text-accent" /> : <Monitor className="h-3.5 w-3.5 text-accent" />}
@@ -261,42 +262,6 @@ export function DashboardPage() {
           </span>
         }
       />
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <StatTile icon={Cpu} label={t("dashboard.cpu")} value={latest ? formatPct(lang, latest.cpuPct) : "-"} sub={appInfo?.cpuName} series={series.cpu} min={0} max={100} format={(v) => formatPct(lang, v, 1)} tone={tone(latest?.cpuPct, 95)} />
-        <StatTile
-          icon={Monitor}
-          label={t("dashboard.gpu")}
-          value={latest?.gpuPct != null ? formatPct(lang, latest.gpuPct) : "-"}
-          sub={latest?.gpuMemUsedMb != null ? t("dashboard.vram", { used: formatMb(lang, latest.gpuMemUsedMb), total: formatMb(lang, latest.gpuMemTotalMb) }) : appInfo?.gpuName}
-          series={series.gpu}
-          min={0}
-          max={100}
-          format={(v) => formatPct(lang, v)}
-        />
-        <StatTile
-          icon={MemoryStick}
-          label={t("dashboard.ram")}
-          value={latest ? formatMb(lang, latest.ramUsedMb) : "-"}
-          sub={latest ? t("dashboard.ramFree", { free: formatMb(lang, latest.ramFreeMb), total: formatMb(lang, latest.ramTotalMb) }) : ""}
-          series={series.ram}
-          min={0}
-          max={latest?.ramTotalMb}
-          format={(v) => formatMb(lang, v)}
-          tone={tone(ramPct, 0.95)}
-        />
-        <StatTile icon={Thermometer} label={t("dashboard.temp")} value={formatTemp(lang, temp)} sub={tempSource} series={series.temp} min={20} max={100} format={(v) => formatTemp(lang, v)} tone={tone(temp, 90)} />
-        <StatTile
-          icon={Activity}
-          label={t("dashboard.ping")}
-          value={latest?.pingMs != null ? formatMs(lang, latest.pingMs) : "-"}
-          sub={t("dashboard.pingTo", { host: latest?.pingHost || settings?.dashboardPingHost || "" })}
-          series={series.ping}
-          min={0}
-          format={(v) => formatMs(lang, v)}
-          tone={tone(latest?.pingMs, 120)}
-        />
-      </div>
 
       {isLaptop && <LaptopStatus />}
 
@@ -312,6 +277,44 @@ export function DashboardPage() {
           </div>
         </div>
       </div>
+
+      <DetailsPanel title={t("dashboard.performance")}>
+        <div className="grid grid-cols-2 gap-3 pt-4 md:grid-cols-3 xl:grid-cols-5">
+          <StatTile icon={Cpu} label={t("dashboard.cpu")} value={latest ? formatPct(lang, latest.cpuPct) : "-"} sub={appInfo?.cpuName} series={series.cpu} min={0} max={100} format={(v) => formatPct(lang, v, 1)} tone={tone(latest?.cpuPct, 95)} />
+          <StatTile
+            icon={Monitor}
+            label={t("dashboard.gpu")}
+            value={latest?.gpuPct != null ? formatPct(lang, latest.gpuPct) : "-"}
+            sub={latest?.gpuMemUsedMb != null ? t("dashboard.vram", { used: formatMb(lang, latest.gpuMemUsedMb), total: formatMb(lang, latest.gpuMemTotalMb) }) : appInfo?.gpuName}
+            series={series.gpu}
+            min={0}
+            max={100}
+            format={(v) => formatPct(lang, v)}
+          />
+          <StatTile
+            icon={MemoryStick}
+            label={t("dashboard.ram")}
+            value={latest ? formatMb(lang, latest.ramUsedMb) : "-"}
+            sub={latest ? t("dashboard.ramFree", { free: formatMb(lang, latest.ramFreeMb), total: formatMb(lang, latest.ramTotalMb) }) : ""}
+            series={series.ram}
+            min={0}
+            max={latest?.ramTotalMb}
+            format={(v) => formatMb(lang, v)}
+            tone={tone(ramPct, 0.95)}
+          />
+          <StatTile icon={Thermometer} label={t("dashboard.temp")} value={formatTemp(lang, temp)} sub={tempSource} series={series.temp} min={20} max={100} format={(v) => formatTemp(lang, v)} tone={tone(temp, 90)} />
+          <StatTile
+            icon={Activity}
+            label={t("dashboard.ping")}
+            value={latest?.pingMs != null ? formatMs(lang, latest.pingMs) : "-"}
+            sub={t("dashboard.pingTo", { host: latest?.pingHost || settings?.dashboardPingHost || "" })}
+            series={series.ping}
+            min={0}
+            format={(v) => formatMs(lang, v)}
+            tone={tone(latest?.pingMs, 120)}
+          />
+        </div>
+      </DetailsPanel>
 
       <GamesStrip />
     </div>

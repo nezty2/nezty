@@ -1,3 +1,4 @@
+import { DetailsPanel } from "@/components/DetailsPanel";
 import { AlertTriangle, ExternalLink, FolderOpen, Image, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, Card, Kv, PageHeader, Row, SectionTitle, SegmentedControl, TextInput, Toggle } from "@/components/ui";
@@ -124,9 +125,8 @@ export function SettingsPage() {
             </Card>
           </section>
 
-          <section>
-            <SectionTitle>{t("settings.behavior")}</SectionTitle>
-            <Card className="divide-y divide-line !py-1">
+          <DetailsPanel title={t("settings.behavior")}>
+            <div className="divide-y divide-line !py-1">
               <Row title={t("settings.startWithWindows")} desc={t("settings.startWithWindowsDesc")}>
                 <Toggle
                   checked={startWithWindows ?? false}
@@ -151,12 +151,11 @@ export function SettingsPage() {
                   {t("common.save")}
                 </Button>
               </Row>
-            </Card>
-          </section>
+            </div>
+          </DetailsPanel>
 
-          <section>
-            <SectionTitle>{t("settings.covers")}</SectionTitle>
-            <Card className="space-y-3">
+          <DetailsPanel title={t("settings.covers")}>
+            <div className="space-y-3">
               <div className="flex items-start justify-between gap-4 border-b border-line pb-3">
                 <div>
                   <div className="text-sm font-medium">{t("settings.onlineCovers")}</div>
@@ -203,8 +202,8 @@ export function SettingsPage() {
                   {t("settings.refetch")}
                 </Button>
               </div>
-            </Card>
-          </section>
+            </div>
+          </DetailsPanel>
         </div>
 
         <div className="space-y-6">
@@ -248,9 +247,8 @@ export function SettingsPage() {
           <OwnerPanel />
           <UpdateSection />
 
-          <section>
-            <SectionTitle>{t("settings.about")}</SectionTitle>
-            <Card>
+          <DetailsPanel title={t("settings.about")}>
+            <div>
               <div className="divide-y divide-line">
                 <Kv k={t("settings.version")} v={`nezty ${appInfo?.version ?? ""}`} />
                 <Kv k={t("settings.windows")} v={appInfo?.osVersion ?? "-"} />
@@ -269,8 +267,8 @@ export function SettingsPage() {
               </div>
               <p className="mt-3 text-[12px] text-ink-3">{t("settings.presentMon")}</p>
               <p className="mt-2 text-[12px] leading-relaxed text-ink-3">{t("settings.privacy")}</p>
-            </Card>
-          </section>
+            </div>
+          </DetailsPanel>
         </div>
       </div>
     </div>
