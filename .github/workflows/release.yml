@@ -125,10 +125,14 @@ jobs:
           $setup = "Nezty-Tweaks-Setup-$version.exe"
           ./scripts/upload-supabase.ps1 -ProjectRef "${{ vars.SUPABASE_PROJECT_REF }}" -ServiceRoleKey $env:SUPABASE_SERVICE_ROLE_KEY -Files @("out/$setup", "out/$setup.sig", "out/latest.json")
           $base = "${{ steps.versie.outputs.base }}"
+          # Met een unieke ?v= in de url, anders geeft de cache van Supabase (60 s, zie upload-supabase.ps1)
+          # nog de oude versie. Zelfde controle als publish.ps1, maar ruim boven die 60 s (max. ongeveer 2 min).
           $check = $null
-          for ($i = 0; $i -lt 10 -and -not $check; $i++) {
-            try { $check = Invoke-RestMethod "$base/latest.json" -Headers @{ "Cache-Control" = "no-cache" } -TimeoutSec 30 } catch { Start-Sleep -Seconds 5 }
-            if ($check -and $check.version -ne $version) { $check = $null; Start-Sleep -Seconds 5 }
+          for ($i = 0; $i -lt 24 -and -not $check; $i++) {
+            $bust = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+            try { $check = Invoke-RestMethod "$base/latest.json?v=$bust" -Headers @{ "Cache-Control" = "no-cache" } -TimeoutSec 30 } catch { $check = $null }
+            if ($check -and $check.version -ne $version) { $check = $null }
+            if (-not $check) { Start-Sleep -Seconds 5 }
           }
           if (-not $check) { throw "Geüpload, maar $base/latest.json geeft nog niet versie $version. Is de bucket 'updates' openbaar?" }
           Write-Host "nezty $version staat online: $base/$setup"
