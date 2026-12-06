@@ -52,11 +52,11 @@ export function supabaseStore(url: string, serviceKey: string): Store {
     },
     updateUser: (id, patch) => run(db.from("users").update(patch).eq("id", id)),
     deleteUser: (id) => run(db.from("users").delete().eq("id", id)),
-    transitionAuth: async (id, version, patch, _now, requireUnexpired, requireUnlocked) => {
+    transitionAuth: async (id, version, patch, _now, requireUnlocked) => {
       const { data, error } = await db.rpc("nezty_transition_auth", {
         p_user_id: id, p_expected_version: version, p_password_hash: patch.passwordHash,
-        p_reset_hash: patch.resetHash, p_reset_kind: patch.resetKind, p_reset_expires_at: patch.resetExpiresAt,
-        p_require_unexpired: requireUnexpired, p_require_unlocked: requireUnlocked,
+        p_reset_hash: patch.resetHash, p_reset_kind: patch.resetKind,
+        p_require_unlocked: requireUnlocked,
       });
       if (error) throw error;
       return data === true;
