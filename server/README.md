@@ -82,6 +82,16 @@ npm run licentie:instellingen -- --demo uit
 
 In plaats van `--sleutel` kun je `--id` gebruiken (de eerste tekens uit `licentie:lijst`), handig als je een sleutel kwijt bent.
 
+## Wachtwoord herstellen
+
+Gebruik `npm run gebruiker:reset-wachtwoord -- --gebruiker naam` met de bestaande beheerderssleutel. De server genereert een willekeurige herstelcode; geef die alleen privé door aan de betreffende klant. De klant opent **Wachtwoord vergeten**, vult de gebruikersnaam en herstelcode in, kiest vervolgens een nieuw wachtwoord van 12–200 tekens en logt daarmee opnieuw in.
+
+De code heeft geen tijdslimiet. Verificatie verbruikt de code niet; een succesvolle opslag van een nieuw wachtwoord of het uitgeven van een vervangende code maakt de vorige code ongeldig. Codes zijn geen reguliere wachtwoorden en openen geen licentiesessie. De server bewaart alleen de HMAC. De bestaande licentie en HWID blijven ongewijzigd. Bestaande online sessies worden ingetrokken; eerder uitgegeven ondertekende offline tokens behouden hun bestaande maximale geldigheid.
+
+Ingelogde klanten kunnen via Licentie → Wachtwoord wijzigen met hun huidige wachtwoord een nieuw wachtwoord kiezen. Daarna moeten ze opnieuw inloggen.
+
+Uitrol: controleer eerst de tests (`npm run licentie:test` en `npm run build`), Rust/Windows-build en migratie op een geïsoleerde database. Pas vervolgens de database-migratie toe, deploy de bijgewerkte Edge Function en publiceer de bijpassende Windows-app. Genereer pas herstelcodes nadat de nieuwe app beschikbaar is. De oude CLI-optie `--wachtwoord` wordt niet meer ondersteund.
+
 ## Hoe het werkt
 
 - **Sleutels.** Bijvoorbeeld `nezty-8273-ctaa-871`: 10 willekeurige tekens (50 bits, ruim duizend biljoen mogelijkheden) plus een controleteken. Kleine letters en cijfers zonder 0, 1, i en o. Hoofdletters of spaties bij het overtypen maken niet uit, en een typfout ziet de app al tijdens het typen.
