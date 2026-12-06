@@ -67,14 +67,13 @@ export function memoryStore(file: string | null): Store {
       if (u) Object.assign(u, patch);
       save();
     },
-    transitionAuth: async (id, version, patch, now, requireUnexpired, requireUnlocked) => {
+    transitionAuth: async (id, version, patch, now, requireUnlocked) => {
       const u = d.users.find(x => x.id === id);
       if (!u || (u.auth_version ?? 0) !== version) return false;
-      if (requireUnexpired && (!u.reset_expires_at || Date.parse(u.reset_expires_at) <= now)) return false;
       if (requireUnlocked && u.locked_until && Date.parse(u.locked_until) > now) return false;
       if (patch.passwordHash !== null) u.password_hash = patch.passwordHash;
       Object.assign(u, { auth_version: version + 1, reset_hash: patch.resetHash, reset_kind: patch.resetKind,
-        reset_expires_at: patch.resetExpiresAt, failed_logins: 0, locked_until: null });
+        failed_logins: 0, locked_until: null });
       d.sessions = d.sessions.filter(s => s.user_id !== id);
       save();
       return true;
