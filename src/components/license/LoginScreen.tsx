@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { AlertCircle, KeyRound, LogIn, Play, UserPlus, WifiOff } from "lucide-react";
+import { AlertCircle, ArrowLeft, KeyRound, LogIn, Play, ShieldCheck, UserPlus, WifiOff } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Button, cn } from "@/components/ui";
 import { useT } from "@/i18n/hooks";
@@ -61,6 +61,11 @@ export function LoginScreen() {
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState<null | "submit" | "demo">(null);
   const [error, setError] = useState<string | null>(null);
+  const [resetStep, setResetStep] = useState<"verify" | "new">("verify");
+  const [resetCode, setResetCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [success, setSuccess] = useState(false);
 
   useEffect(() => {
     void loadConfig();
@@ -95,6 +100,46 @@ export function LoginScreen() {
     }
   };
 
+  const closeReset = () => {
+    setPanel(null);
+    setResetStep("verify");
+    setResetCode("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setError(null);
+    setPassword("");
+  };
+
+  const recover = async (ev: FormEvent) => {
+    ev.preventDefault();
+    if (busy) return;
+    setError(null);
+    if (resetStep === "new") {
+      if (newPassword.length < 12 || newPassword.length > 200) { setError(t("msg.lic_new_password_weak")); return; }
+      if (newPassword !== confirmPassword) { setError(t("login.passwordMismatch")); return; }
+    }
+    setBusy("submit");
+    try {
+      if (resetStep === "verify") {
+        await api.licenseVerifyRecovery(username, resetCode.trim());
+        setResetStep("new");
+      } else {
+        await api.licenseResetPassword(username, resetCode.trim(), newPassword);
+        closeReset();
+        setTab("login");
+        setSuccess(true);
+      }
+    } catch (e) {
+      show(e);
+      if (resetStep === "new" && asBackendError(e).key === "lic_reset_invalid") {
+        setResetStep("verify");
+        setResetCode("");
+        setNewPassword("");
+        setConfirmPassword("");
+      }
+    } finally { setBusy(null); }
+  };
+
   const demo = async () => {
     setError(null);
     setBusy("demo");
@@ -106,6 +151,37 @@ export function LoginScreen() {
       setBusy(null);
     }
   };
+
+  if (panel === "forgot") {
+    return (
+      <div className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto px-4 py-10">
+        <motion.div key={resetStep} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="w-full max-w-[420px]">
+          <div className="mb-6 text-center text-2xl font-semibold tracking-tight">nezty <span className="text-accent">tweaks</span></div>
+          <div className="card space-y-5 p-6">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent"><ShieldCheck className="h-5 w-5" /></div>
+              <div><h2 className="text-lg font-semibold text-ink">{resetStep === "verify" ? t("login.forgot") : t("login.newPassword")}</h2><p className="text-[13px] text-ink-3">{resetStep === "verify" ? t("login.resetIntro") : t("login.resetChoose")}</p></div>
+            </div>
+            <form onSubmit={e => void recover(e)} className="space-y-4">
+              <fieldset disabled={busy !== null} className="space-y-4">
+                {resetStep === "verify" ? <>
+                  <Field label={t("login.username")}><Input value={username} onChange={setUsername} autoComplete="username" autoFocus /></Field>
+                  <Field label={t("login.temporaryPassword")}><Input value={resetCode} onChange={setResetCode} type="password" autoComplete="one-time-code" /></Field>
+                </> : <>
+                  <Field label={t("login.newPassword")} hint={t("login.newPasswordHint")}><Input value={newPassword} onChange={setNewPassword} type="password" autoComplete="new-password" autoFocus /></Field>
+                  <Field label={t("login.confirmPassword")}><Input value={confirmPassword} onChange={setConfirmPassword} type="password" autoComplete="new-password" /></Field>
+                </>}
+              </fieldset>
+              {error && <p role="alert" className="flex items-start gap-2 rounded-lg border border-bad/40 bg-bad/10 px-3 py-2 text-[13px] text-ink"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-bad" />{error}</p>}
+              <Button type="submit" variant="primary" icon={KeyRound} className="h-10 w-full justify-center" loading={busy === "submit"} disabled={busy !== null || (resetStep === "verify" ? !username.trim() || !resetCode.trim() : !newPassword || !confirmPassword)}>{resetStep === "verify" ? t("login.verifyCode") : t("login.savePassword")}</Button>
+            </form>
+            {resetStep === "verify" && <div className="space-y-2 border-t border-line pt-4"><p className="text-[13px] text-ink-3">{t("login.forgotText")}</p><ContactInfo config={config} compact /></div>}
+            <Button variant="ghost" icon={ArrowLeft} disabled={busy !== null} onClick={closeReset}>{t("login.backToLogin")}</Button>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
 
   if (showRecovery) {
     return (
@@ -141,7 +217,8 @@ export function LoginScreen() {
             ))}
           </div>
 
-          {reason && !error && (
+          {success && <p role="status" className="mb-4 rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-[13px] text-ink">{t("login.resetSuccess")}</p>}
+          {reason && !error && !success && (
             <p className="mb-4 flex items-start gap-2 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-[13px] text-ink">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
               {reason}
@@ -201,7 +278,7 @@ export function LoginScreen() {
         </div>
 
         <div className="mt-4 flex items-center justify-center gap-4 text-[13px]">
-          <button type="button" onClick={() => setPanel(panel === "forgot" ? null : "forgot")} className="text-ink-3 hover:text-ink">
+          <button type="button" disabled={busy !== null} onClick={() => { setError(null); setSuccess(false); setPassword(""); setPanel("forgot"); }} className="text-ink-3 hover:text-ink">
             {t("login.forgot")}
           </button>
           <span className="text-line-2">·</span>
@@ -215,7 +292,7 @@ export function LoginScreen() {
 
         {panel && (
           <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="card mt-3 space-y-3 p-5">
-            <p className="text-[13px] leading-relaxed text-ink-2">{panel === "forgot" ? t("login.forgotText") : t("login.requestText")}</p>
+            <p className="text-[13px] leading-relaxed text-ink-2">{t("login.requestText")}</p>
             <ContactInfo config={config} compact />
           </motion.div>
         )}
