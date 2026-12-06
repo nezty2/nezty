@@ -498,6 +498,30 @@ pub fn login(state: &AppState, username: &str, password: &str, remember: bool) -
     accept(state, &v, Some(remember))
 }
 
+pub fn verify_recovery(state: &AppState, username: &str, code: &str) -> AppResult<()> {
+    let device = lock(&state.license).device.clone();
+    post("/password/verify", serde_json::json!({ "username": username.trim(), "code": code, "device": device })).map_err(to_app_error)?;
+    Ok(())
+}
+
+pub fn reset_password(state: &AppState, username: &str, code: &str, new_password: &str) -> AppResult<()> {
+    let device = lock(&state.license).device.clone();
+    post("/password/reset", serde_json::json!({ "username": username.trim(), "code": code, "device": device, "newPassword": new_password })).map_err(to_app_error)?;
+    Ok(())
+}
+
+pub fn change_password(state: &AppState, current_password: &str, new_password: &str) -> AppResult<LicenseStatus> {
+    let (session, device) = {
+        let rt = lock(&state.license);
+        (rt.session.clone(), rt.device.clone())
+    };
+    let session = session.ok_or_else(|| AppError::coded("lic_session_invalid"))?;
+    post("/password/change", serde_json::json!({ "session": session, "device": device, "currentPassword": current_password, "newPassword": new_password })).map_err(to_app_error)?;
+    let mut rt = lock(&state.license);
+    rt.clear(None);
+    Ok(rt.status())
+}
+
 pub fn demo(state: &AppState) -> AppResult<LicenseStatus> {
     let device = lock(&state.license).device.clone();
     let v = post("/demo", serde_json::json!({ "device": device })).map_err(to_app_error)?;
