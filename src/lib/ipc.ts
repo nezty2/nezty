@@ -64,6 +64,9 @@ export interface Api {
   licenseConfig(): Promise<T.LicenseConfig>;
   licenseRegister(username: string, password: string, key: string, email: string | null, remember: boolean): Promise<T.LicenseStatus>;
   licenseLogin(username: string, password: string, remember: boolean): Promise<T.LicenseStatus>;
+  licenseVerifyRecovery(username: string, code: string): Promise<void>;
+  licenseResetPassword(username: string, code: string, newPassword: string): Promise<void>;
+  licenseChangePassword(currentPassword: string, newPassword: string): Promise<T.LicenseStatus>;
   licenseDemo(): Promise<T.LicenseStatus>;
   licenseLogout(): Promise<T.LicenseStatus>;
   licenseRefresh(): Promise<T.LicenseStatus>;
@@ -142,6 +145,9 @@ const tauriApi: Api = {
   licenseConfig: () => call("license_config"),
   licenseRegister: (username, password, key, email, remember) => call("license_register", { username, password, key, email, remember }),
   licenseLogin: (username, password, remember) => call("license_login", { username, password, remember }),
+  licenseVerifyRecovery: (username, code) => call("license_verify_recovery", { username, code }),
+  licenseResetPassword: (username, code, newPassword) => call("license_reset_password", { username, code, newPassword }),
+  licenseChangePassword: (currentPassword, newPassword) => call("license_change_password", { currentPassword, newPassword }),
   licenseDemo: () => call("license_demo"),
   licenseLogout: () => call("license_logout"),
   licenseRefresh: () => call("license_refresh"),

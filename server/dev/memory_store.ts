@@ -67,6 +67,33 @@ export function memoryStore(file: string | null): Store {
       if (u) Object.assign(u, patch);
       save();
     },
+    transitionAuth: async (id, version, patch, now, requireUnlocked) => {
+      const u = d.users.find(x => x.id === id);
+      if (!u || (u.auth_version ?? 0) !== version) return false;
+      if (requireUnlocked && u.locked_until && Date.parse(u.locked_until) > now) return false;
+      if (patch.passwordHash !== null) u.password_hash = patch.passwordHash;
+      Object.assign(u, { auth_version: version + 1, reset_hash: patch.resetHash, reset_kind: patch.resetKind,
+        failed_logins: 0, locked_until: null });
+      d.sessions = d.sessions.filter(s => s.user_id !== id);
+      save();
+      return true;
+    },
+    recordAuthFailure: async (id, version, now) => {
+      const u = d.users.find(x => x.id === id);
+      if (!u || (u.auth_version ?? 0) !== version || (u.locked_until && Date.parse(u.locked_until) > now)) return;
+      if (u.failed_logins + 1 >= 10) {
+        u.failed_logins = 0;
+        u.locked_until = new Date(now + 15 * 60_000).toISOString();
+      } else u.failed_logins++;
+      save();
+    },
+    clearAuthFailure: async (id, version, now) => {
+      const u = d.users.find(x => x.id === id);
+      if (!u || (u.auth_version ?? 0) !== version || u.reset_kind || (u.locked_until && Date.parse(u.locked_until) > now)) return false;
+      Object.assign(u, { failed_logins: 0, locked_until: null, last_login_at: new Date(now).toISOString() });
+      save();
+      return true;
+    },
     connectedAccounts: async () => d.licenses.filter(l => l.activated_at).map(license => ({
       username: d.users.find(u => u.id === license.user_id)?.username ?? "Demo",
       license, sessions: d.sessions.filter(s => s.license_id === license.id),

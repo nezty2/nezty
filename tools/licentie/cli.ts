@@ -212,8 +212,9 @@ async function main() {
     case "reset-wachtwoord": {
       const user = opt("gebruiker");
       if (!user) stop("Geef --gebruiker <naam>.");
-      const r = await api("/admin/reset-password", { username: user, password: opt("wachtwoord") });
-      console.log(`\n  Nieuw wachtwoord voor ${r.username}. Geef het aan de klant; die is overal uitgelogd.`);
+      if (opt("wachtwoord")) stop("De herstelcode wordt veilig gegenereerd; geef geen eigen wachtwoord mee.");
+      const r = await api("/admin/reset-password", { username: user });
+      console.log(`\n  Eenmalige herstelcode voor ${r.username}. Geldig totdat het nieuwe wachtwoord is opgeslagen of je een nieuwe code uitgeeft.`);
       box([r.password]);
       break;
     }
@@ -278,7 +279,7 @@ async function main() {
   npm run licentie:reset-apparaat -- --sleutel nezty-...
   npm run licentie:lijst
   npm run licentie:info -- --sleutel nezty-...
-  npm run gebruiker:reset-wachtwoord -- --gebruiker naam [--wachtwoord nieuw]
+  npm run gebruiker:reset-wachtwoord -- --gebruiker naam
   npm run licentie:instellingen -- [--demo aan|uit] [--discord x] [--email x] [--website x] [--tekst x]
   npm run licentie:sleutels-maken
 

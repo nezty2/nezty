@@ -265,6 +265,9 @@ let bigWins: T.BigWin[] = [
   { id: "heavy_apps", status: "info", gain: "measurable", variant: "plenty_ram", params: { names: "Google Chrome, Discord", mb: "4025", count: "2" }, action: "open_page", link: null },
 ];
 
+// Browser preview only: never connected to production accounts.
+let previewPassword = "geheim123";
+let previewRecoveryUsed = false;
 export const mockApi: Api = {
   async getAppInfo() {
     await delay();
@@ -294,8 +297,29 @@ export const mockApi: Api = {
   },
   async licenseLogin(username, password) {
     await delay(700);
-    if (password !== "geheim123") throw { code: "coded", key: "lic_login_failed", params: {}, message: "" };
+    if (password !== previewPassword) throw { code: "coded", key: "lic_login_failed", params: {}, message: "" };
     licenseState = { ...lic, mode: "active", kind: "month", username, keyHint: "a871", activatedAt: now() - 7 * 24 * 3600_000, expiresAt: now() + 23 * 24 * 3600_000, serverNow: now() };
+    return licenseState;
+  },
+  async licenseVerifyRecovery(username, code) {
+    await delay(350);
+    if (!username.trim() || code !== "preview-reset-code" || previewRecoveryUsed) throw { code: "coded", key: "lic_reset_invalid", params: {}, message: "" };
+  },
+  async licenseResetPassword(username, code, newPassword) {
+    await delay(350);
+    if (!username.trim() || code !== "preview-reset-code" || previewRecoveryUsed) throw { code: "coded", key: "lic_reset_invalid", params: {}, message: "" };
+    if (newPassword.length < 12 || newPassword.length > 200) throw { code: "coded", key: "lic_new_password_weak", params: {}, message: "" };
+    if (newPassword === code) throw { code: "coded", key: "lic_password_same", params: {}, message: "" };
+    previewRecoveryUsed = true;
+    previewPassword = newPassword;
+  },
+  async licenseChangePassword(currentPassword, newPassword) {
+    await delay(350);
+    if (currentPassword !== previewPassword) throw { code: "coded", key: "lic_login_failed", params: {}, message: "" };
+    if (newPassword.length < 12 || newPassword.length > 200) throw { code: "coded", key: "lic_new_password_weak", params: {}, message: "" };
+    if (newPassword === currentPassword) throw { code: "coded", key: "lic_password_same", params: {}, message: "" };
+    previewPassword = newPassword;
+    licenseState = { ...licenseState, mode: "signed_out", kind: null, username: null, expiresAt: null, activatedAt: null };
     return licenseState;
   },
   async licenseDemo() {
