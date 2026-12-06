@@ -686,6 +686,31 @@ async fn license_login(app: AppHandle, state: St<'_>, username: String, password
 }
 
 #[tauri::command]
+async fn license_verify_recovery(state: St<'_>, username: String, code: String) -> AppResult<()> {
+    let st = state.inner().clone();
+    blocking(move || license::verify_recovery(&st, &username, &code)).await
+}
+
+#[tauri::command]
+async fn license_reset_password(state: St<'_>, username: String, code: String, new_password: String) -> AppResult<()> {
+    let st = state.inner().clone();
+    blocking(move || license::reset_password(&st, &username, &code, &new_password)).await
+}
+
+#[tauri::command]
+async fn license_change_password(app: AppHandle, state: St<'_>, current_password: String, new_password: String) -> AppResult<license::LicenseStatus> {
+    let st = state.inner().clone();
+    let app2 = app.clone();
+    let r = blocking(move || {
+        let r = license::change_password(&st, &current_password, &new_password)?;
+        license::enforce(&app2, &st);
+        Ok(r)
+    }).await?;
+    let _ = app.emit("license-state", r.clone());
+    Ok(r)
+}
+
+#[tauri::command]
 async fn license_demo(app: AppHandle, state: St<'_>) -> AppResult<license::LicenseStatus> {
     let st = state.inner().clone();
     let r = blocking(move || license::demo(&st)).await?;
@@ -1252,6 +1277,9 @@ pub fn run() {
             license_config,
             license_register,
             license_login,
+            license_verify_recovery,
+            license_reset_password,
+            license_change_password,
             license_demo,
             license_logout,
             license_refresh,
