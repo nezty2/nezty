@@ -26,8 +26,6 @@ const DURATION: Record<LicenseType, number> = { month: 30 * 24 * 60, demo: 120 }
 /** Zonder internet doorwerken: maandlicentie 24 uur, demo alleen online (kort token, vaak verversen). */
 const OFFLINE_MS: Record<LicenseType, number> = { month: DAY, demo: 5 * MINUTE };
 const SESSION_MS = 90 * DAY;
-const RESET_CODE_MS = DAY;
-const RESET_GRANT_MS = 10 * MINUTE;
 const MIN_NEW_PASSWORD = 12;
 const versionOf = (u: UserRow | SessionRow) => u.auth_version ?? 0;
 const locked = (u: UserRow, now: number) => !!u.locked_until && Date.parse(u.locked_until) > now;
@@ -217,53 +215,43 @@ async function refresh(store: Store, env: Env, now: number, b: Record<string, un
 
 
 /** Herstelcredentials zijn apart van wachtwoorden en kunnen nooit een licentiesessie openen. */
-async function resetHash(env: Env, kind: "code" | "grant", credential: string, device = "") {
-  return hmacHex(env.keyPepper, `password-reset:${kind}:${device}:${credential}`);
+async function resetHash(env: Env, credential: string) {
+  return hmacHex(env.keyPepper, `password-reset:code:${credential}`);
 }
 
-async function verifyRecovery(store: Store, env: Env, now: number, b: Record<string, unknown>): Promise<Reply> {
+async function recoveryUser(store: Store, env: Env, now: number, b: Record<string, unknown>): Promise<UserRow | Reply> {
   const username = str(b.username, 24), code = str(b.code, 100), device = str(b.device, 64);
   if (!username || !code || !device || !DEVICE.test(device)) return fail("reset_invalid", 401);
-  const candidate = await resetHash(env, "code", code);
+  const candidate = await resetHash(env, code);
   const user = await store.userByName(username.toLowerCase());
   if (!user) return fail("reset_invalid", 401);
   if (locked(user, now)) return fail("too_many_attempts", 429);
-  if (user.reset_kind !== "code" || !user.reset_hash || !user.reset_expires_at ||
-      Date.parse(user.reset_expires_at) <= now || !safeEqual(candidate, user.reset_hash)) {
+  if (user.reset_kind !== "code" || !user.reset_hash || !safeEqual(candidate, user.reset_hash)) {
     await store.recordAuthFailure(user.id, versionOf(user), now);
     return fail("reset_invalid", 401);
   }
   const l = await store.licenseByUser(user.id);
-  // Een herstelactie bindt of verandert nooit de HWID.
   if (!l || (l.device_id && l.device_id !== device)) return fail("reset_invalid", 401);
-  const grant = randomToken(32);
-  const expiresAt = iso(Math.min(now + RESET_GRANT_MS, Date.parse(user.reset_expires_at)));
-  const changed = await store.transitionAuth(user.id, versionOf(user), {
-    passwordHash: null, resetHash: await resetHash(env, "grant", grant, device), resetKind: "grant", resetExpiresAt: expiresAt,
-  }, now, true, true);
-  return changed ? ok({ grant, expiresAt }) : fail("reset_invalid", 401);
+  return user;
+}
+
+// Verify only: no session, no token, no credential consumption, no time limit.
+async function verifyRecovery(store: Store, env: Env, now: number, b: Record<string, unknown>): Promise<Reply> {
+  const found = await recoveryUser(store, env, now, b);
+  return "status" in found ? found : ok();
 }
 
 async function finishRecovery(store: Store, env: Env, now: number, b: Record<string, unknown>): Promise<Reply> {
-  const username = str(b.username, 24), grant = str(b.grant, 100), device = str(b.device, 64);
   const next = str(b.newPassword, 200);
   if (!next || next.length < MIN_NEW_PASSWORD) return fail("new_password_weak");
-  if (!username || !grant || !device || !DEVICE.test(device)) return fail("reset_invalid", 401);
-  const candidate = await resetHash(env, "grant", grant, device);
-  const user = await store.userByName(username.toLowerCase());
-  if (!user) return fail("reset_invalid", 401);
-  if (locked(user, now)) return fail("too_many_attempts", 429);
-  if (user.reset_kind !== "grant" || !user.reset_hash || !user.reset_expires_at ||
-      Date.parse(user.reset_expires_at) <= now || !safeEqual(candidate, user.reset_hash)) {
-    await store.recordAuthFailure(user.id, versionOf(user), now);
-    return fail("reset_invalid", 401);
-  }
-  const l = await store.licenseByUser(user.id);
-  if (!l || (l.device_id && l.device_id !== device)) return fail("reset_invalid", 401);
+  if (next === b.code) return fail("password_same");
+  const user = await recoveryUser(store, env, now, b);
+  if ("status" in user) return user;
   const hash = await hashPassword(next);
+  // One atomic transaction: the first successful save wins, any replay fails.
   const changed = await store.transitionAuth(user.id, versionOf(user), {
-    passwordHash: hash, resetHash: null, resetKind: null, resetExpiresAt: null,
-  }, (env.now ?? Date.now)(), true, true);
+    passwordHash: hash, resetHash: null, resetKind: null,
+  }, (env.now ?? Date.now)(), true);
   return changed ? ok() : fail("reset_invalid", 401);
 }
 
@@ -284,8 +272,8 @@ async function changePassword(store: Store, env: Env, now: number, b: Record<str
   }
   const hash = await hashPassword(next);
   const changed = await store.transitionAuth(user.id, versionOf(user), {
-    passwordHash: hash, resetHash: null, resetKind: null, resetExpiresAt: null,
-  }, (env.now ?? Date.now)(), false, true);
+    passwordHash: hash, resetHash: null, resetKind: null,
+  }, (env.now ?? Date.now)(), true);
   return changed ? ok() : fail("session_invalid", 401);
 }
 
@@ -449,11 +437,10 @@ async function adminResetPassword(store: Store, env: Env, now: number, b: Record
   if (!(await store.licenseByUser(user.id))) return fail("no_license", 404);
   // Willekeurig, nooit zelfgekozen of opgeslagen als leesbare tekst.
   const password = "nzreset_" + randomToken(18);
-  const expiresAt = iso(now + RESET_CODE_MS);
   const changed = await store.transitionAuth(user.id, versionOf(user), {
-    passwordHash: null, resetHash: await resetHash(env, "code", password), resetKind: "code", resetExpiresAt: expiresAt,
-  }, now, false, false);
-  return changed ? ok({ username: user.username, password, expiresAt }) : fail("reset_conflict", 409);
+    passwordHash: null, resetHash: await resetHash(env, password), resetKind: "code",
+  }, now, false);
+  return changed ? ok({ username: user.username, password }) : fail("reset_conflict", 409);
 }
 
 async function adminSettings(store: Store, b: Record<string, unknown>): Promise<Reply> {
