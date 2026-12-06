@@ -1,16 +1,16 @@
 import { KeyRound, LogOut, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRemainingText } from "@/components/license/LicenseBlock";
 import { ContactInfo, useServerNow } from "@/components/license/LicenseParts";
 import { Button, Card, PageHeader, SectionTitle, cn } from "@/components/ui";
 import { useT } from "@/i18n/hooks";
-import { api } from "@/lib/ipc";
+import { api, asBackendError } from "@/lib/ipc";
 import { isLifetime, isLocked, progress, tone } from "@/lib/license";
 import { useApp } from "@/store/app";
 
 /** Licentiepagina: type, einddatum, laatste 4 tekens, verlengen en uitloggen. */
 export function LicensePage() {
-  const { t, lang } = useT();
+  const { t, td, lang } = useT();
   const license = useApp((s) => s.license);
   const config = useApp((s) => s.licenseConfig);
   const loadConfig = useApp((s) => s.loadLicenseConfig);
@@ -18,7 +18,12 @@ export function LicensePage() {
   const handleError = useApp((s) => s.handleError);
   const [renew, setRenew] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
-  const [busy, setBusy] = useState<null | "refresh" | "logout">(null);
+  const [busy, setBusy] = useState<null | "refresh" | "logout" | "password">(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
   const now = useServerNow(license?.kind === "demo" ? 1000 : 30_000);
   const text = useRemainingText();
 
@@ -51,6 +56,30 @@ export function LicensePage() {
     }
   };
 
+  const closePassword = () => {
+    setShowPassword(false);
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setPasswordError(null);
+  };
+  const changePassword = async (ev: FormEvent) => {
+    ev.preventDefault();
+    if (busy) return;
+    setPasswordError(null);
+    if (newPassword.length < 12 || newPassword.length > 200) { setPasswordError(t("msg.lic_new_password_weak")); return; }
+    if (newPassword !== confirmPassword) { setPasswordError(t("login.passwordMismatch")); return; }
+    setBusy("password");
+    try {
+      const status = await api.licenseChangePassword(currentPassword, newPassword);
+      closePassword();
+      setLicense(status);
+    } catch (e) {
+      const err = asBackendError(e);
+      setPasswordError(err.key ? td(`msg.${err.key}`, err.params, t("msg.lic_server_error")) : t("msg.lic_server_error"));
+    } finally { setBusy(null); }
+  };
+  const passwordInput = "h-10 w-full rounded-lg border border-line bg-panel-2 px-3 text-sm text-ink focus:border-accent focus:outline-none";
   const rows: [string, string][] = [
     [t("license.fieldType"), isLifetime(license) ? t("license.typeLifetime") : license.kind === "demo" ? t("license.typeDemo") : t("license.typeMonth")],
     [t("license.fieldUser"), license.username ?? "-"],
@@ -91,6 +120,7 @@ export function LicensePage() {
           <Button icon={RefreshCw} loading={busy === "refresh"} onClick={() => void recheck()}>
             {t("license.recheck")}
           </Button>
+          {license.username && <Button icon={KeyRound} disabled={busy !== null} onClick={() => showPassword ? closePassword() : setShowPassword(true)}>{t("license.changePassword")}</Button>}
           {confirmLogout ? (
             <>
               <Button variant="ghost" icon={LogOut} loading={busy === "logout"} onClick={() => void logout()}>
@@ -107,6 +137,21 @@ export function LicensePage() {
           )}
         </div>
       </Card>
+
+      {showPassword && (
+        <Card className="space-y-4 p-6">
+          <SectionTitle sub={t("license.changePasswordNote")}>{t("license.changePassword")}</SectionTitle>
+          <form onSubmit={e => void changePassword(e)} className="max-w-md space-y-4">
+            <fieldset disabled={busy !== null} className="space-y-3">
+              <label className="block space-y-1.5 text-[13px] text-ink-2">{t("license.currentPassword")}<input className={passwordInput} type="password" autoComplete="current-password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} /></label>
+              <label className="block space-y-1.5 text-[13px] text-ink-2">{t("login.newPassword")} · {t("login.newPasswordHint")}<input className={passwordInput} type="password" autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} /></label>
+              <label className="block space-y-1.5 text-[13px] text-ink-2">{t("login.confirmPassword")}<input className={passwordInput} type="password" autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} /></label>
+            </fieldset>
+            {passwordError && <p role="alert" className="text-sm text-bad">{passwordError}</p>}
+            <div className="flex gap-2"><Button variant="primary" type="submit" loading={busy === "password"} disabled={busy !== null || !currentPassword || !newPassword || !confirmPassword}>{t("login.savePassword")}</Button><Button variant="ghost" disabled={busy !== null} onClick={closePassword}>{t("common.cancel")}</Button></div>
+          </form>
+        </Card>
+      )}
 
       {renew && (
         <section>
