@@ -25,6 +25,10 @@ export interface UserRow {
   username: string;
   username_lower: string;
   password_hash: string;
+  auth_version?: number;
+  reset_hash?: string | null;
+  reset_kind?: "code" | "grant" | null;
+  reset_expires_at?: string | null;
   email: string | null;
   created_at: string;
   last_login_at: string | null;
@@ -36,12 +40,20 @@ export interface SessionRow {
   id: string;
   /** SHA-256 van het sessiegeheim. */
   token_hash: string;
+  auth_version?: number;
   user_id: string | null;
   license_id: string;
   device_id: string;
   created_at: string;
   last_seen_at: string;
   expires_at: string;
+}
+
+export interface AuthTransition {
+  passwordHash: string | null;
+  resetHash: string | null;
+  resetKind: "code" | "grant" | null;
+  resetExpiresAt: string | null;
 }
 
 export interface Store {
@@ -64,6 +76,10 @@ export interface Store {
   insertUser(row: UserRow): Promise<boolean>;
   updateUser(id: string, patch: Partial<UserRow>): Promise<void>;
   deleteUser(id: string): Promise<void>;
+  /** Atomair: vergelijk versie, vervang credentials en trek oude sessies in. */
+  transitionAuth(id: string, version: number, patch: AuthTransition, now: number, requireUnexpired: boolean, requireUnlocked: boolean): Promise<boolean>;
+  recordAuthFailure(id: string, version: number, now: number): Promise<void>;
+  clearAuthFailure(id: string, version: number, now: number): Promise<boolean>;
 
   connectedAccounts(): Promise<{ username: string; license: LicenseRow; sessions: Pick<SessionRow,"last_seen_at"|"expires_at"|"device_id"|"created_at">[] }[]>;
   sessionByHash(hash: string): Promise<SessionRow | null>;
