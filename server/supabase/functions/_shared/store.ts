@@ -27,8 +27,7 @@ export interface UserRow {
   password_hash: string;
   auth_version?: number;
   reset_hash?: string | null;
-  reset_kind?: "code" | "grant" | null;
-  reset_expires_at?: string | null;
+  reset_kind?: "code" | null;
   email: string | null;
   created_at: string;
   last_login_at: string | null;
@@ -52,8 +51,7 @@ export interface SessionRow {
 export interface AuthTransition {
   passwordHash: string | null;
   resetHash: string | null;
-  resetKind: "code" | "grant" | null;
-  resetExpiresAt: string | null;
+  resetKind: "code" | null;
 }
 
 export interface Store {
@@ -77,7 +75,7 @@ export interface Store {
   updateUser(id: string, patch: Partial<UserRow>): Promise<void>;
   deleteUser(id: string): Promise<void>;
   /** Atomair: vergelijk versie, vervang credentials en trek oude sessies in. */
-  transitionAuth(id: string, version: number, patch: AuthTransition, now: number, requireUnexpired: boolean, requireUnlocked: boolean): Promise<boolean>;
+  transitionAuth(id: string, version: number, patch: AuthTransition, now: number, requireUnlocked: boolean): Promise<boolean>;
   recordAuthFailure(id: string, version: number, now: number): Promise<void>;
   clearAuthFailure(id: string, version: number, now: number): Promise<boolean>;
 
