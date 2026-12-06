@@ -52,6 +52,26 @@ export function supabaseStore(url: string, serviceKey: string): Store {
     },
     updateUser: (id, patch) => run(db.from("users").update(patch).eq("id", id)),
     deleteUser: (id) => run(db.from("users").delete().eq("id", id)),
+    transitionAuth: async (id, version, patch, _now, requireUnexpired, requireUnlocked) => {
+      const { data, error } = await db.rpc("nezty_transition_auth", {
+        p_user_id: id, p_expected_version: version, p_password_hash: patch.passwordHash,
+        p_reset_hash: patch.resetHash, p_reset_kind: patch.resetKind, p_reset_expires_at: patch.resetExpiresAt,
+        p_require_unexpired: requireUnexpired, p_require_unlocked: requireUnlocked,
+      });
+      if (error) throw error;
+      return data === true;
+    },
+    recordAuthFailure: (id, version, _now) => run(db.rpc("nezty_record_auth_failure", {
+      p_user_id: id, p_expected_version: version,
+    })),
+    clearAuthFailure: async (id, version, now) => {
+      const { data, error } = await db.from("users").update({
+        failed_logins: 0, locked_until: null, last_login_at: new Date(now).toISOString(),
+      }).eq("id", id).eq("auth_version", version).is("reset_kind", null)
+        .or(`locked_until.is.null,locked_until.lte.${new Date(now).toISOString()}`).select("id");
+      if (error) throw error;
+      return (data ?? []).length === 1;
+    },
 
     connectedAccounts: async () => {
       const accounts = [];
