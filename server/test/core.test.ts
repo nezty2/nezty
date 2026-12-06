@@ -126,8 +126,12 @@ test("beheer: verlengen, intrekken, nieuw apparaat, wachtwoord resetten, lijst",
 
   const pw = await call("/admin/reset-password", { username: "klant" }, true);
   assert.equal(pw.ok, true);
-  assert.equal((await call("/login", { username: "klant", password: "geheim123", device: DEV_B })).error, "login_failed");
-  assert.equal((await call("/login", { username: "klant", password: pw.password, device: DEV_B })).ok, true);
+  assert.equal((await call("/login", { username: "klant", password: "geheim123", device: DEV_B })).error, "password_reset_required");
+  assert.equal((await call("/login", { username: "klant", password: pw.password, device: DEV_B })).error, "login_failed");
+  const recovery = { username: "klant", code: pw.password, device: DEV_B };
+  assert.deepEqual(await call("/password/verify", recovery), { ok: true });
+  assert.equal((await call("/password/reset", { ...recovery, newPassword: "nieuw-geheim-123" })).ok, true);
+  assert.equal((await call("/login", { username: "klant", password: "nieuw-geheim-123", device: DEV_B })).ok, true);
 
   const list = await call("/admin/list", {}, true);
   assert.equal(list.licenses.length, 3);
@@ -221,4 +225,40 @@ test("eigenaarspaneel: sessie, volledige licentie-id en rol server-side gecontro
   await store.updateLicense("owner-license",{revoked_at:null});
   await store.updateSession("s",{expires_at:iso(now-1)});
   assert.equal((await call({session:"secret"})).status,403);
+});
+
+test("herstelcode: geen tijdslimiet, alleen verbruikt na succesvolle opslag, geen replay", async () => {
+  const { call, token, advance } = await setup();
+  const key = (await call("/admin/create", { type: "month" }, true)).keys[0];
+  const reg = await call("/register", { username: "hersteltest", password: "oud-geheim-123", key, device: DEV_A });
+  const before = await token(reg.token);
+  assert.equal((await call("/admin/reset-password", { username: "hersteltest" })).error, "unauthorized");
+  const first = await call("/admin/reset-password", { username: "hersteltest" }, true);
+  const latest = await call("/admin/reset-password", { username: "hersteltest" }, true);
+  assert.notEqual(first.password, latest.password);
+  const req = { username: "hersteltest", code: latest.password, device: DEV_A };
+  assert.equal((await call("/password/verify", { ...req, code: first.password })).error, "reset_invalid");
+  assert.equal((await call("/password/verify", { ...req, device: DEV_B })).error, "reset_invalid");
+  assert.equal((await call("/refresh", { session: reg.session, device: DEV_A })).error, "session_invalid");
+  advance(7 * DAY);
+  assert.deepEqual(await call("/password/verify", req), { ok: true });
+  advance(2 * DAY);
+  assert.equal((await call("/password/reset", { ...req, newPassword: "kort" })).error, "new_password_weak");
+  assert.equal((await call("/password/reset", { ...req, newPassword: latest.password })).error, "password_same");
+  assert.deepEqual(await call("/password/verify", req), { ok: true });
+  const passwords = ["nieuw-geheim-A123", "nieuw-geheim-B123"];
+  const attempts = await Promise.all(passwords.map(newPassword => call("/password/reset", { ...req, newPassword })));
+  assert.equal(attempts.filter(x => x.ok).length, 1);
+  assert.equal((await call("/password/verify", req)).error, "reset_invalid");
+  assert.equal((await call("/password/reset", { ...req, newPassword: "weer-nieuw-123" })).error, "reset_invalid");
+  const winner = passwords[attempts.findIndex(x => x.ok)];
+  const login = await call("/login", { username: req.username, password: winner, device: DEV_A });
+  assert.equal(login.ok, true);
+  const after = await token(login.token);
+  assert.equal(after.e, before.e);
+  assert.equal(after.l, before.l);
+  assert.equal(after.d, before.d);
+  assert.equal((await call("/password/change", { session: login.session, device: DEV_A, currentPassword: "wrong", newPassword: "another-secret-123" })).error, "login_failed");
+  assert.equal((await call("/password/change", { session: login.session, device: DEV_A, currentPassword: winner, newPassword: "another-secret-123" })).ok, true);
+  assert.equal((await call("/refresh", { session: login.session, device: DEV_A })).error, "session_invalid");
 });
