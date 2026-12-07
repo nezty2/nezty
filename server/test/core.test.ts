@@ -236,9 +236,9 @@ test("herstelcode: geen tijdslimiet, alleen verbruikt na succesvolle opslag, gee
   const first = await call("/admin/reset-password", { username: "hersteltest" }, true);
   const latest = await call("/admin/reset-password", { username: "hersteltest" }, true);
   assert.notEqual(first.password, latest.password);
-  const req = { username: "hersteltest", code: latest.password, device: DEV_A };
+  const req = { username: "hersteltest", code: latest.password, device: DEV_B };
   assert.equal((await call("/password/verify", { ...req, code: first.password })).error, "reset_invalid");
-  assert.equal((await call("/password/verify", { ...req, device: DEV_B })).error, "reset_invalid");
+  assert.deepEqual(await call("/password/verify", { username: " Hersteltest ", code: " " + latest.password + " " }), { ok: true });
   assert.equal((await call("/refresh", { session: reg.session, device: DEV_A })).error, "session_invalid");
   advance(7 * DAY);
   assert.deepEqual(await call("/password/verify", req), { ok: true });
@@ -252,6 +252,7 @@ test("herstelcode: geen tijdslimiet, alleen verbruikt na succesvolle opslag, gee
   assert.equal((await call("/password/verify", req)).error, "reset_invalid");
   assert.equal((await call("/password/reset", { ...req, newPassword: "weer-nieuw-123" })).error, "reset_invalid");
   const winner = passwords[attempts.findIndex(x => x.ok)];
+  assert.equal((await call("/login", { username: req.username, password: winner, device: DEV_B })).error, "device_mismatch");
   const login = await call("/login", { username: req.username, password: winner, device: DEV_A });
   assert.equal(login.ok, true);
   const after = await token(login.token);

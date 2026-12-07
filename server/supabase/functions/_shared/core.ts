@@ -220,8 +220,9 @@ async function resetHash(env: Env, credential: string) {
 }
 
 async function recoveryUser(store: Store, env: Env, now: number, b: Record<string, unknown>): Promise<UserRow | Reply> {
-  const username = str(b.username, 24), code = str(b.code, 100), device = str(b.device, 64);
-  if (!username || !code || !device || !DEVICE.test(device)) return fail("reset_invalid", 401);
+  const username = str(b.username, 30)?.trim();
+  const code = str(b.code, 100)?.trim();
+  if (!username || !code) return fail("reset_invalid", 401);
   const candidate = await resetHash(env, code);
   const user = await store.userByName(username.toLowerCase());
   if (!user) return fail("reset_invalid", 401);
@@ -231,7 +232,7 @@ async function recoveryUser(store: Store, env: Env, now: number, b: Record<strin
     return fail("reset_invalid", 401);
   }
   const l = await store.licenseByUser(user.id);
-  if (!l || (l.device_id && l.device_id !== device)) return fail("reset_invalid", 401);
+  if (!l) return fail("reset_invalid", 401);
   return user;
 }
 
@@ -244,7 +245,7 @@ async function verifyRecovery(store: Store, env: Env, now: number, b: Record<str
 async function finishRecovery(store: Store, env: Env, now: number, b: Record<string, unknown>): Promise<Reply> {
   const next = str(b.newPassword, 200);
   if (!next || next.length < MIN_NEW_PASSWORD) return fail("new_password_weak");
-  if (next === b.code) return fail("password_same");
+  if (next === str(b.code, 100)?.trim()) return fail("password_same");
   const user = await recoveryUser(store, env, now, b);
   if ("status" in user) return user;
   const hash = await hashPassword(next);
